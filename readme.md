@@ -601,7 +601,7 @@ window.cleanupDropdownFilterAssign = () => {
 
 ![](images/PageScriptInputParameters.png)
 
-3. In the script, pass the `SearchString` to a Database query or WebService call to fetch values for the DropDown that match the `SearchString` (the filtering logic must be into your query or API operation)
+3. In the script, use the `SearchString` in a Database query or WebService call to fetch values for the DropDown (the filtering logic must be into your query or API operation)
 4. Drag the `ServerSideDropDownAssign` script to the script and provide the input parameters
    1. DropDownClassName: The unique classname you assigned to the DropDown (e.g. server-side-dropdown)
    2. Options: A List of options consisting of text and value properties to be assigned to the `DropDown`
@@ -616,17 +616,23 @@ Options Example:
 ]
 ```
 
+![](images/PageScript.png)
+
 ## Page.Load Event Setup
 1. Drag the `ServerSideDropDown` script into the `Page.Load` event to initialise the `DropDown`
 2. Provide values for the script input parameters
    1. CallBackScript: The name of the page script you added to your page (e.g. FetchOptions)
    2. DropDownClassName: The unique classname you assigned to the DropDown (e.g. server-side-dropdown)
 
-## Assigning Options
-1. Assign Options to the DropDown using the `ServerSideDropDownAssign` script
+![](images/PageLoad.png)
+
+## Optional
+1. Assign an initial set of Options to the DropDown using the `ServerSideDropDownAssign` script
+
+![](images/InitialSet.png)
 
 ## CSS
-Variables exposed in the [*filter-dropdown-server-side-variables.css*](filter-dropdown-server-side-variables.css) file can be customised.
+Variables exposed in the [*filter-dropdown-server-side-variables.css*](filter-dropdown-server-side-variables.css) file can be used to customise the display.
 
 1. Open the CSS file called [*filter-dropdown-server-side-variables.css*](filter-dropdown-server-side-variables.css) from this repo
 2. Adjust the variables in the :root element as you see fit
