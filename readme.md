@@ -627,7 +627,7 @@ Options Example:
 ![](images/PageLoad.png)
 
 ## Optional
-1. Assign an initial set of Options to the DropDown using the `ServerSideDropDownAssign` script
+Assign an initial set of Options to the DropDown using the `ServerSideDropDownAssign` script
 
 ![](images/InitialSet.png)
 
