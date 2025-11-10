@@ -32,7 +32,6 @@ A searchable DropDown component that fetches data from a Database or WebService
 
 // Constants
 const MODULE_ID = "stadium-dropdown-server-side-filter";
-const MAX_RETRY_ATTEMPTS = 4;
 const RETRY_DELAY_MS = 100;
 const DEBOUNCE_DELAY_MS = 1000;
 const SELECTOR_PREFIX = ".";
@@ -139,25 +138,21 @@ inputContainer.appendChild(input);
 inputContainer.appendChild(inputClear);
 container.appendChild(inputContainer);
 
-// Retry mechanism for script caller
-let tries = 0;
-
+// Script caller concurrency
+let calling = false;
 const scriptCaller = async () => {
-    tries++;
-    
-    if (tries > MAX_RETRY_ATTEMPTS) {
-        console.error(`The CallBackScript '${callBackScript}' could not be found or is not accessible`);
-        inputContainer.classList.remove("looking-up");
-        return false;
-    }
-    
-    try {
-        await scope[callBackScript](input.value);
-        inputContainer.classList.remove("looking-up");
-        return true;
-    } catch (error) {
-        console.debug(`Retry attempt ${tries} for script caller:`, error.message);
-        return wait(RETRY_DELAY_MS).then(() => scriptCaller());
+    if (!calling) {
+        calling = true;
+        try {
+            await scope[callBackScript](input.value);
+            inputContainer.classList.remove("looking-up");
+            calling = false;
+            return true;
+        } catch (error) {
+            console.debug(`Script caller error:`, error.message);
+            calling = false;
+            return wait(RETRY_DELAY_MS).then(() => scriptCaller());
+        }
     }
 };
 
@@ -206,99 +201,105 @@ function loadCSS() {
     cssMain.textContent = `
 .drop-down-container:has(.dropdown-filter-container) {
     position: relative;
+    .dropdown-filter-container {
+        display: none;
+        position: absolute;
+        z-index: 10;
+        top: 0;
+        left: 0;
+        min-width: calc(100% - var(--CONTROL-CONTAINER-RIGHT-PADDING, 1.6rem));
+        box-shadow: rgba(0, 0, 0, 0.07) 0 0.1rem 0.1rem, rgba(0, 0, 0, 0.07) 0 0.2rem 0.2rem, rgba(0, 0, 0, 0.07) 0 0.4rem 0.4rem, rgba(0, 0, 0, 0.07) 0 0.8rem 0.8rem, rgba(0, 0, 0, 0.07) 0 1.6rem 1.6rem;
+        background-color: var(--dropdown-filter-background-color, var(--BODY-BACKGROUND-COLOR));
+        border: 1px solid var(--dropdown-filter-border-color, var(--FORM-CONTROL-BORDER-COLOR));
+    }
+    .dropdown-filter-container.show {
+        display: block;
+    }
+    .dropdown-filter-options-container {
+        display: flex;
+        max-height: var(--dropdown-filter-height, 20rem);
+        flex-direction: column;
+        overflow-y: auto;
+    }
+    .dropdown-filter-input-container {
+        position: relative;
+        border: 2px solid transparent;
+    }
+    .dropdown-filter-input {
+        width: 100%;
+        height: calc(100% - 4px);
+        border: 0;
+        background-color: var(--FORM-CONTROL-BACKGROUND-COLOR);
+    }
+    .dropdown-filter-clear {
+        display: none;
+        position: absolute;
+        top: 0;
+        right: 0;
+        height: 100%;
+        width: 3.8rem;
+        cursor: pointer;
+        place-items: center;
+    }
+    .dropdown-filter-clear:after {
+        content: "";
+        height: 24px;
+        width: 24px;
+        background-color: var(--dropdown-filter-even-option-background-color, var(--DARK-GREY));
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1em' height='1em' viewBox='0 0 24 24'%3E%3Cpath fill='currentColor' d='M18.36 19.78L12 13.41l-6.36 6.37l-1.42-1.42L10.59 12L4.22 5.64l1.42-1.42L12 10.59l6.36-6.36l1.41 1.41L13.41 12l6.36 6.36z'/%3E%3C/svg%3E");
+        mask-repeat: no-repeat;
+        mask-position: center;
+        mask-size: contain;
+    }
+    .looking-up {
+        --border-size: 0.2rem;
+        border: var(--border-size) solid transparent;
+        animation: rotate 4s linear infinite, opacityChange 3s infinite alternate;
+        border-image: conic-gradient(from var(--angle),
+                transparent 0deg 90deg,
+                transparent 90deg 180deg,
+                transparent 180deg 270deg,
+                var(--MAIN-THEME-COLOR) 270deg 360deg) 1 stretch;
+        background: rgb(var(--FORM-CONTROL-BACKGROUND-COLOR) / var(--opacity));
+        .dropdown-filter-clear:after {
+            animation-name: spin;
+            animation-duration: 2s;
+            animation-iteration-count: infinite;
+            animation-timing-function: linear;
+        }
+        
+    }
+    .dropdown-filter-option {
+        cursor: pointer;
+        padding: var(--dropdown-filter-option-topbottom-padding, 0.6rem) var(--dropdown-filter-option-rightleft-padding, 1.2rem);
+        white-space: nowrap;
+    }
+    .dropdown-filter-option:first-child {
+        border-top: 1px solid var(--dropdown-filter-border-color, var(--FORM-CONTROL-BORDER-COLOR));
+    }
+    .dropdown-filter-option:nth-child(even of :not(.hide)) {
+        background-color: var(--dropdown-filter-odd-option-background-color, var(--LIGHT-GREY));
+    }
+    .dropdown-filter-option:hover,
+    .dropdown-filter-option:nth-child(even of :not(.hide)):hover {
+        background-color: var(--dropdown-filter-option-hover-background-color, var(--DARKER-GREY, #f9f9f9));
+    }
+    .dropdown-filter-option.hide,
+    .option-hint.hide {
+        display: none;
+    }
+    .show-inline-grid {
+        display: inline-grid;
+    }
+    .dropdown-filter-empty-set {
+        cursor: default;
+        user-select: none;
+        pointer-events: none;
+        &:hover {
+            background-color: transparent;
+        }
+    }
 }
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-container {
-    display: none;
-    position: absolute;
-    z-index: 10;
-    top: 0;
-    left: 0;
-    min-width: calc(100% - var(--CONTROL-CONTAINER-RIGHT-PADDING, 1.6rem));
-    box-shadow: rgba(0, 0, 0, 0.07) 0 0.1rem 0.1rem, rgba(0, 0, 0, 0.07) 0 0.2rem 0.2rem, rgba(0, 0, 0, 0.07) 0 0.4rem 0.4rem, rgba(0, 0, 0, 0.07) 0 0.8rem 0.8rem, rgba(0, 0, 0, 0.07) 0 1.6rem 1.6rem;
-    background-color: var(--dropdown-filter-background-color, var(--BODY-BACKGROUND-COLOR));
-    border: 1px solid var(--dropdown-filter-border-color, var(--FORM-CONTROL-BORDER-COLOR));
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-container.show {
-    display: block;
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-options-container {
-    display: flex;
-    max-height: var(--dropdown-filter-height, 20rem);
-    flex-direction: column;
-    overflow-y: auto;
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-input-container {
-    position: relative;
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-input {
-    width: 100%;
-    border-top: 0;
-    border-right: 0;
-    border-left: 0;
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-clear {
-    display: none;
-    position: absolute;
-    top: 0;
-    right: 0;
-    height: 100%;
-    width: 3.8rem;
-    cursor: pointer;
-    place-items: center;
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-clear:after {
-    content: "";
-    height: 24px;
-    width: 24px;
-    background-color: var(--dropdown-filter-even-option-background-color, var(--DARK-GREY));
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1em' height='1em' viewBox='0 0 24 24'%3E%3Cpath fill='currentColor' d='M18.36 19.78L12 13.41l-6.36 6.37l-1.42-1.42L10.59 12L4.22 5.64l1.42-1.42L12 10.59l6.36-6.36l1.41 1.41L13.41 12l6.36 6.36z'/%3E%3C/svg%3E");
-    mask-repeat: no-repeat;
-    mask-position: center;
-    mask-size: contain;
-}
-
-.drop-down-container:has(.dropdown-filter-container) .looking-up .dropdown-filter-clear:after {
-    animation-name: spin;
-    animation-duration: 2s;
-    animation-iteration-count: infinite;
-    animation-timing-function: linear;
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-option {
-    cursor: pointer;
-    padding: var(--dropdown-filter-option-topbottom-padding, 0.6rem) var(--dropdown-filter-option-rightleft-padding, 1.2rem);
-    white-space: nowrap;
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-option:nth-child(even of :not(.hide)) {
-    background-color: var(--dropdown-filter-odd-option-background-color, var(--LIGHT-GREY));
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-option:hover,
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-option:nth-child(even of :not(.hide)):hover {
-    background-color: var(--dropdown-filter-option-hover-background-color, var(--DARKER-GREY, #f9f9f9));
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-option.hide,
-.drop-down-container:has(.dropdown-filter-container) .option-hint.hide {
-    display: none;
-}
-
-.drop-down-container:has(.dropdown-filter-container) .show-inline-grid {
-    display: inline-grid;
-}
-
-.drop-down-container:has(.dropdown-filter-container) .dropdown-filter-empty-set {
-    cursor: default;
-}
-
 @keyframes spin {
     0% {
         transform: rotate(0deg);
@@ -307,10 +308,32 @@ function loadCSS() {
         transform: rotate(360deg);
     }
 }
-
 html {
     min-height: 100%;
     font-size: 62.5%;
+}
+@property --opacity {
+    syntax: "<number>";
+    initial-value: 0.5;
+    inherits: false;
+}
+
+@property --angle {
+    syntax: "<angle>";
+    initial-value: 0deg;
+    inherits: false;
+}
+
+@keyframes opacityChange {
+    to {
+        --opacity: 1;
+    }
+}
+
+@keyframes rotate {
+    to {
+        --angle: 360deg;
+    }
 }
     `;
     
